@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>metricwatch live demo</title>
+<style>
+:root{--ink:#10222e;--muted:#55707f;--card:#ffffff;--line:#dbe7ee;--cyan:#0e9bb5;--amber:#f2a33c;--coral:#e4572e;--mint:#1d9e75}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#eef5f8}
+.hero{background:linear-gradient(125deg,#06283d 0%,#0a4d68 45%,#0e9bb5 78%,#37c4a5 100%);color:#fff;padding:3rem 1.25rem 4.5rem;position:relative;overflow:hidden}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;filter:blur(2px);opacity:.35}
+.hero::before{width:340px;height:340px;background:#f2a33c;right:-90px;top:-150px;animation:float 9s ease-in-out infinite alternate}
+.hero::after{width:220px;height:220px;background:#37c4a5;left:-60px;bottom:-130px;animation:float 11s ease-in-out infinite alternate-reverse}
+@keyframes float{from{transform:translateY(0)}to{transform:translateY(26px)}}
+.wrap{max-width:1060px;margin:0 auto;position:relative;z-index:1}
+.eyebrow{display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);padding:.3rem .7rem;border-radius:999px;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase}
+h1{font-size:clamp(2.4rem,6vw,4rem);margin:.7rem 0 .4rem;line-height:1.02}
+.hero p{max-width:640px;font-size:1.12rem;line-height:1.55;color:#e6f4f8;margin:.4rem 0 1.1rem}
+.badges{display:flex;flex-wrap:wrap;gap:.5rem}
+.badges span{background:rgba(6,40,61,.45);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:.35rem .75rem;font-size:.85rem}
+main{max-width:1060px;margin:-2.6rem auto 0;padding:0 1.25rem 3rem;position:relative;z-index:2}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;margin-bottom:1rem}
+.stat{background:var(--card);border-radius:16px;padding:1.1rem 1.2rem;box-shadow:0 14px 34px rgba(6,40,61,.14)}
+.stat b{display:block;font-size:1.9rem;line-height:1.1}
+.stat span{color:var(--muted);font-size:.9rem}
+.stat:nth-child(1) b{color:var(--cyan)}.stat:nth-child(2) b{color:var(--coral)}.stat:nth-child(3) b{color:var(--mint)}.stat:nth-child(4) b{color:var(--amber)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:1.4rem;box-shadow:0 10px 28px rgba(6,40,61,.09);margin-bottom:1rem}
+.card h2{margin:.1rem 0 .6rem;font-size:1.35rem}
+.card p{color:var(--muted);line-height:1.55}
+.presets{display:flex;flex-wrap:wrap;gap:.6rem;margin:.8rem 0}
+button{font:inherit;border:1px solid var(--line);background:#f4fafc;color:var(--ink);border-radius:999px;padding:.55rem 1.05rem;cursor:pointer;transition:transform .15s,background .15s,color .15s}
+button:hover{transform:translateY(-1px)}
+button[aria-pressed="true"]{background:linear-gradient(120deg,#0a4d68,#0e9bb5);color:#fff;border-color:transparent}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+svg{width:100%;height:auto;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:1rem;color:var(--muted);font-size:.9rem;margin-top:.5rem}
+.legend i{display:inline-block;width:22px;height:4px;border-radius:2px;vertical-align:middle;margin-right:.35rem}
+.slider{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-top:1rem}
+.slider label{font-weight:600}
+.slider output{font-variant-numeric:tabular-nums;background:#eef5f8;border-radius:8px;padding:.25rem .6rem}
+input[type=range]{accent-color:var(--cyan);min-width:200px;flex:1}
+.alerts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}
+.alert{border:1px solid var(--line);border-radius:16px;padding:1.1rem;background:linear-gradient(180deg,#ffffff,#f7fbfd);transition:transform .15s,box-shadow .15s}
+.alert:hover{transform:translateY(-3px);box-shadow:0 14px 28px rgba(6,40,61,.13)}
+.alert h3{margin:.2rem 0 .35rem;text-transform:capitalize}
+.alert p{margin:.25rem 0;font-size:.93rem}
+.pill{display:inline-block;border-radius:999px;padding:.18rem .6rem;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.critical{background:#fde3da;color:#9c3418}.high{background:#fdeeda;color:#8a5410}.medium{background:#e2f2ec;color:#14604a}
+.bar{height:9px;background:#e6eff4;border-radius:999px;overflow:hidden;margin:.65rem 0 .35rem}
+.bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--amber),var(--coral));animation:grow 1s ease both}
+@keyframes grow{from{width:0}}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem}
+.step{background:#f4fafc;border:1px solid var(--line);border-radius:14px;padding:1rem}
+.step b{color:var(--cyan)}
+footer{max-width:1060px;margin:0 auto;padding:0 1.25rem 2.5rem;color:var(--muted)}
+footer a{color:#0a6d84}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <span class="eyebrow">Dashboard anomaly detector</span>
+    <h1>metricwatch</h1>
+    <p>Robust seasonal baselines with EWMA, CUSUM, and change point detectors. Weekend peaks compare against weekends, so real incidents page and the calendar does not.</p>
+    <div class="badges"><span>Rust, zero crates</span><span>Median and MAD baseline</span><span>Alert ranking</span><span>Gap aware</span></div>
+  </div>
+</header>
+<main>
+  <section class="stats" aria-label="Sample results">
+    <div class="stat"><b>84</b><span>days of daily signups</span></div>
+    <div class="stat"><b>4</b><span>planted incidents found</span></div>
+    <div class="stat"><b>1.000</b><span>precision and recall</span></div>
+    <div class="stat"><b>0</b><span>alerts on the clean series</span></div>
+  </section>
+
+  <section class="card">
+    <h2>Daily signups against the seasonal baseline</h2>
+    <p>Switch between the clean series and the planted one. The dashed line is the same weekday median baseline. Markers show the four incidents: a three day gap, a spike, a drop, and a sustained level shift.</p>
+    <div class="presets" role="group" aria-label="Sample series">
+      <button type="button" id="btn-planted" aria-pressed="true">Planted incidents</button>
+      <button type="button" id="btn-clean" aria-pressed="false">Clean seasonal</button>
+    </div>
+    <svg id="chart" viewBox="0 0 960 360" role="img" aria-label="Line chart of daily signups with seasonal baseline and incident markers"></svg>
+    <div class="legend">
+      <span><i style="background:#0e9bb5"></i>Actual</span>
+      <span><i style="background:#f2a33c"></i>Seasonal expected</span>
+      <span><i style="background:#e4572e"></i>Incident</span>
+    </div>
+    <div class="slider">
+      <label for="threshold">Point threshold</label>
+      <input type="range" id="threshold" min="3" max="8" step="0.5" value="4">
+      <output id="threshold-out" for="threshold">4.0 sigma</output>
+    </div>
+    <p id="flag-note" aria-live="polite"></p>
+  </section>
+
+  <section class="card">
+    <h2>Ranked incidents</h2>
+    <p>Raw flags within the cooldown merge into one incident. Ranking caps peak strength and adds corroboration from multiple detectors, duration, and size of the move, so a sustained shift outranks a one day wonder.</p>
+    <div class="alerts" id="alerts"></div>
+  </section>
+
+  <section class="card">
+    <h2>How it works</h2>
+    <div class="steps">
+      <div class="step"><b>1. Seasonal baseline</b><p>Same weekday or same hour of week history, median level projected by a robust trend slope, MAD scale.</p></div>
+      <div class="step"><b>2. Four detectors</b><p>Point z score, EWMA drift, two sided CUSUM level shift, and a before and after median change point scan.</p></div>
+      <div class="step"><b>3. False alarm control</b><p>Threshold rises with series length, every flag needs a minimum relative move, cooldown merges repeats.</p></div>
+      <div class="step"><b>4. Gaps stay visible</b><p>Missing intervals are reported as gaps, never interpolated into fake calm.</p></div>
+    </div>
+  </section>
+</main>
+<footer>
+  <p>Run it locally with <code>cargo run -- demo</code> and <code>cargo run -- eval</code>. Source: <a href="https://github.com/mekala27-45/metricwatch">github.com/mekala27-45/metricwatch</a></p>
+</footer>
+<script>
+"use strict";
+const CLEAN = [{"d":0,"v":810.12},{"d":1,"v":945.69},{"d":2,"v":1002.8},{"d":3,"v":1061.2},{"d":4,"v":1129.04},{"d":5,"v":1224.28},{"d":6,"v":881.93},{"d":7,"v":835.74},{"d":8,"v":952.15},{"d":9,"v":1005.3},{"d":10,"v":1077.99},{"d":11,"v":1128.5},{"d":12,"v":1235.6},{"d":13,"v":893.33},{"d":14,"v":830.24},{"d":15,"v":971.08},{"d":16,"v":1019.58},{"d":17,"v":1090.99},{"d":18,"v":1152.16},{"d":19,"v":1238.12},{"d":20,"v":906.8},{"d":21,"v":849.95},{"d":22,"v":972.36},{"d":23,"v":1030.27},{"d":24,"v":1107.34},{"d":25,"v":1147.25},{"d":26,"v":1262.5},{"d":27,"v":916.05},{"d":28,"v":854.87},{"d":29,"v":976.4},{"d":30,"v":1036.68},{"d":31,"v":1097.53},{"d":32,"v":1158.01},{"d":33,"v":1277.2},{"d":34,"v":931.82},{"d":35,"v":863.64},{"d":36,"v":1000.12},{"d":37,"v":1051.77},{"d":38,"v":1117.34},{"d":39,"v":1169.15},{"d":40,"v":1277.7},{"d":41,"v":936.28},{"d":42,"v":892.54},{"d":43,"v":1009.73},{"d":44,"v":1062.4},{"d":45,"v":1122.31},{"d":46,"v":1183.33},{"d":47,"v":1293.6},{"d":48,"v":955.2},{"d":49,"v":886.19},{"d":50,"v":1020.95},{"d":51,"v":1065.26},{"d":52,"v":1143.22},{"d":53,"v":1206.19},{"d":54,"v":1299.13},{"d":55,"v":973.14},{"d":56,"v":908.32},{"d":57,"v":1033.23},{"d":58,"v":1086.56},{"d":59,"v":1154.29},{"d":60,"v":1219.9},{"d":61,"v":1300.57},{"d":62,"v":964.13},{"d":63,"v":914.07},{"d":64,"v":1029.03},{"d":65,"v":1102.28},{"d":66,"v":1170.96},{"d":67,"v":1218.21},{"d":68,"v":1316.07},{"d":69,"v":992.38},{"d":70,"v":926.43},{"d":71,"v":1046.15},{"d":72,"v":1116.5},{"d":73,"v":1167.97},{"d":74,"v":1222.31},{"d":75,"v":1327.09},{"d":76,"v":991.84},{"d":77,"v":927.82},{"d":78,"v":1059.35},{"d":79,"v":1124.54},{"d":80,"v":1169.98},{"d":81,"v":1248.51},{"d":82,"v":1339.24},{"d":83,"v":1004.32}];
+const PLANTED = [{"d":0,"v":810.12},{"d":1,"v":945.69},{"d":2,"v":1002.8},{"d":3,"v":1061.2},{"d":4,"v":1129.04},{"d":5,"v":1224.28},{"d":6,"v":881.93},{"d":7,"v":835.74},{"d":8,"v":952.15},{"d":9,"v":1005.3},{"d":10,"v":1077.99},{"d":11,"v":1128.5},{"d":12,"v":1235.6},{"d":13,"v":893.33},{"d":14,"v":830.24},{"d":15,"v":971.08},{"d":16,"v":1019.58},{"d":17,"v":1090.99},{"d":18,"v":1152.16},{"d":19,"v":1238.12},{"d":20,"v":906.8},{"d":21,"v":849.95},{"d":22,"v":972.36},{"d":23,"v":1030.27},{"d":24,"v":1107.34},{"d":25,"v":1147.25},{"d":26,"v":1262.5},{"d":27,"v":916.05},{"d":28,"v":854.87},{"d":29,"v":976.4},{"d":30,"v":1036.68},{"d":31,"v":1097.53},{"d":32,"v":1158.01},{"d":33,"v":1277.2},{"d":34,"v":931.82},{"d":35,"v":863.64},{"d":36,"v":1000.12},{"d":37,"v":1051.77},{"d":38,"v":1117.34},{"d":39,"v":1169.15},{"d":40,"v":1277.7},{"d":41,"v":936.28},{"d":42,"v":892.54},{"d":43,"v":1009.73},{"d":44,"v":1062.4},{"d":45,"v":1122.31},{"d":46,"v":1183.33},{"d":47,"v":1293.6},{"d":48,"v":955.2},{"d":49,"v":886.19},{"d":53,"v":1206.19},{"d":54,"v":1299.13},{"d":55,"v":973.14},{"d":56,"v":908.32},{"d":57,"v":1033.23},{"d":58,"v":1086.56},{"d":59,"v":1154.29},{"d":60,"v":1869.9},{"d":61,"v":1300.57},{"d":62,"v":964.13},{"d":63,"v":914.07},{"d":64,"v":1029.03},{"d":65,"v":1102.28},{"d":66,"v":620.96},{"d":67,"v":1218.21},{"d":68,"v":1316.07},{"d":69,"v":992.38},{"d":70,"v":926.43},{"d":71,"v":1046.15},{"d":72,"v":1496.5},{"d":73,"v":1547.97},{"d":74,"v":1602.31},{"d":75,"v":1707.09},{"d":76,"v":1371.84},{"d":77,"v":1307.82},{"d":78,"v":1439.35},{"d":79,"v":1504.54},{"d":80,"v":1549.98},{"d":81,"v":1628.51},{"d":82,"v":1719.24},{"d":83,"v":1384.32}];
+const INCIDENTS = [
+  {kind:"level shift",severity:"critical",score:43.0,start:"2026-11-18",detail:"11 flagged points merged into one incident. Peak 1308 against 940 expected on the Sunday trough.",day:72},
+  {kind:"drop",severity:"critical",score:37.3,start:"2026-11-12",detail:"Peak 621 against 1156 expected, a 46 percent fall.",day:66},
+  {kind:"spike",severity:"critical",score:37.3,start:"2026-11-06",detail:"Peak 1870 against 1205 expected, a 55 percent jump.",day:60},
+  {kind:"gap",severity:"high",score:14.0,start:"2026-10-27",detail:"Three missing days reported as a gap, never interpolated.",day:50}
+];
+let mode = "planted";
+function median(a){const s=[...a].sort((x,y)=>x-y);const m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;}
+function expectedAt(points,i){
+  const same=[];for(let j=Math.max(0,i-56);j<i;j++){if(points[j].d%7===points[i].d%7)same.push(points[j].v);}
+  return same.length>=4?median(same):null;
+}
+function draw(){
+  const points = mode==="planted"?PLANTED:CLEAN;
+  const svg=document.getElementById("chart");
+  const W=960,H=360,pad=44;
+  const vals=points.map(p=>p.v);
+  const lo=Math.min(...vals)*0.92,hi=Math.max(...vals)*1.05;
+  const x=d=>pad+(d/83)*(W-pad*2);
+  const y=v=>H-pad-((v-lo)/(hi-lo))*(H-pad*2);
+  let out="";
+  for(let g=0;g<=4;g++){const v=lo+(hi-lo)*g/4;out+=`<line x1="${pad}" x2="${W-pad}" y1="${y(v)}" y2="${y(v)}" stroke="#e3edf2"/><text x="6" y="${y(v)+4}" font-size="12" fill="#55707f">${Math.round(v)}</text>`;}
+  const expPts=points.map((p,i)=>({d:p.d,e:expectedAt(points,i)})).filter(p=>p.e!==null);
+  out+=`<polyline fill="none" stroke="#f2a33c" stroke-width="2.5" stroke-dasharray="7 6" points="${expPts.map(p=>x(p.d)+","+y(p.e)).join(" ")}"/>`;
+  // Split the actual line at the gap so missing days show as a break.
+  let seg=[];
+  const flush=()=>{if(seg.length>1)out+=`<polyline fill="none" stroke="#0e9bb5" stroke-width="3" stroke-linejoin="round" points="${seg.join(" ")}"/>`;seg=[];};
+  points.forEach((p,i)=>{if(i>0&&p.d-points[i-1].d>1)flush();seg.push(x(p.d)+","+y(p.v));});
+  flush();
+  if(mode==="planted"){
+    for(const inc of INCIDENTS){
+      const p=points.find(q=>q.d===inc.day)||points.find(q=>q.d>inc.day);
+      out+=`<circle cx="${x(inc.day)}" cy="${y(p?p.v:lo)}" r="8" fill="#e4572e" stroke="#fff" stroke-width="2.5"><title>${inc.kind} from ${inc.start}</title></circle>`;
+      out+=`<text x="${x(inc.day)}" y="${y(p?p.v:lo)-16}" text-anchor="middle" font-size="13" font-weight="700" fill="#9c3418">${inc.kind}</text>`;
+    }
+  }
+  out+=`<text x="${pad}" y="${H-12}" font-size="12" fill="#55707f">2026-09-07</text><text x="${W-pad}" y="${H-12}" text-anchor="end" font-size="12" fill="#55707f">2026-11-29</text>`;
+  svg.innerHTML=out;
+  updateFlags();
+}
+function updateFlags(){
+  const t=parseFloat(document.getElementById("threshold").value);
+  document.getElementById("threshold-out").textContent=t.toFixed(1)+" sigma";
+  const points=mode==="planted"?PLANTED:CLEAN;
+  let flags=0;
+  points.forEach((p,i)=>{
+    const e=expectedAt(points,i);if(e===null)return;
+    const scale=Math.max(Math.abs(e)*0.01,1);
+    const z=(p.v-e)/scale;
+    if(Math.abs(z)>=t&&Math.abs((p.v-e)/Math.abs(e))>=0.12)flags++;
+  });
+  document.getElementById("flag-note").textContent=
+    `At ${t.toFixed(1)} sigma the point detector flags ${flags} point(s) in this sample. `+
+    (mode==="clean"?"The clean seasonal series stays silent at the default 4 sigma.":"EWMA, CUSUM, and change point detectors add the sustained shift, and the cooldown merges repeats into 4 incidents.");
+}
+function renderAlerts(){
+  document.getElementById("alerts").innerHTML=INCIDENTS.map((inc,i)=>`
+    <article class="alert">
+      <span class="pill ${inc.severity}">${inc.severity}</span>
+      <h3>${i+1}. ${inc.kind}</h3>
+      <p>Starts ${inc.start}</p>
+      <div class="bar"><i style="width:${Math.round(inc.score/43*100)}%"></i></div>
+      <p>Score ${inc.score.toFixed(1)}</p>
+      <p>${inc.detail}</p>
+    </article>`).join("");
+}
+function setMode(next){
+  mode=next;
+  document.getElementById("btn-planted").setAttribute("aria-pressed",String(next==="planted"));
+  document.getElementById("btn-clean").setAttribute("aria-pressed",String(next==="clean"));
+  draw();
+}
+document.getElementById("btn-planted").addEventListener("click",()=>setMode("planted"));
+document.getElementById("btn-clean").addEventListener("click",()=>setMode("clean"));
+document.getElementById("threshold").addEventListener("input",updateFlags);
+renderAlerts();
+draw();
+</script>
+</body>
+</html>

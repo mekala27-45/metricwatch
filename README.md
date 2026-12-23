@@ -69,16 +69,24 @@ Input formats: CSV with a timestamp column and a value column, a JSON
 array of points, or JSON lines. Timestamps may be dates, datetimes
 with offsets, or epoch seconds; offsets convert to UTC at ingest so
 seasonal buckets never depend on the export timezone. Rows may arrive
-out of order. Exact duplicate timestamps collapse, conflicting
-duplicates refuse the load, and empty values refuse the load with a
-note to omit the row so the gap stays visible. Clock fields must use
+out of order. A repeated timestamp counts once when its parsed numeric
+values are equal. Any difference rejects the batch, even for measurements
+smaller than 1e-12. The baseline needs at least 14 distinct timestamps.
+Omit a missing observation so the gap stays visible. Clock fields must use
 digits, seconds run from 00 to 59, and UTC offsets can be at most
 14 hours in either direction.
 
 Reports export to Markdown, HTML with escaped values and no scripts,
 and JSON. Exit codes: 0 no incidents, 1 incidents found or evaluation
-failure, 2 refused input. Each of `--metric`, `--config`, and `--out`
-requires a value.
+failure, 2 refused input.
+
+Use `--out reports` to refresh `report.md`, `report.html` and
+`report.json`. Before writing any report, the CLI checks all three
+paths. It refuses a report that points to the data, the configuration
+or another report. Report destinations must be regular files when they
+exist. Symbolic links are refused. On Unix the check also detects hard
+links. A missing value after `--config`, `--metric` or `--out` exits
+with code 2.
 
 A run with no scored observations exits with code 2. For example, the
 default weekly baseline needs four earlier observations on the same

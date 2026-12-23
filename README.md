@@ -126,6 +126,23 @@ series adds a three day gap, a spike, a drop, and a sustained level
 shift, and the detector reports exactly those four incidents at the
 planted start days, ranked level shift first.
 
+### Interactive demo
+
+Switching the series updates the observed and scored counts, the chart
+and the ranked incidents. The slider changes only the point threshold.
+At 4 sigma the planted series has 9 point flags on 53 scored days.
+At 40 sigma it has 2. The clean series has 56 scored days and no flags
+at either threshold. The ranking always shows the selected series at
+the default settings, after combining all four detectors and grouping
+nearby alerts.
+
+The page embeds the expected value, standardized residual and minimum
+move decision for each scored day. `cargo test --test demo_snapshot`
+compares this data and the ranking against the Rust detector. If the
+sample changes, the failure prints the replacement data block for
+`docs/index.html`. To exercise the page controls with Node.js, run
+`node --test tests/demo.test.mjs`.
+
 ## Evaluation
 
 `cargo run -- eval` checks labeled cases: clean weekly seasonal

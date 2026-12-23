@@ -18,18 +18,12 @@ pub fn load(text: &str, metric: &str) -> Result<Series, Refusal> {
         load_csv(text)?
     };
     let mut problems = Vec::new();
-    if points.len() < 14 {
-        problems.push(format!(
-            "series has {} points; at least 14 are needed for a baseline",
-            points.len()
-        ));
-    }
     points.sort_by_key(|p| p.ts);
     let mut deduped: Vec<Point> = Vec::with_capacity(points.len());
     for point in points {
         match deduped.last() {
             Some(last) if last.ts == point.ts => {
-                if (last.value - point.value).abs() > 1e-12 {
+                if last.value != point.value {
                     problems.push(format!(
                         "conflicting values at {}: {} and {}",
                         crate::time::format_timestamp(point.ts),
@@ -40,6 +34,12 @@ pub fn load(text: &str, metric: &str) -> Result<Series, Refusal> {
             }
             _ => deduped.push(point),
         }
+    }
+    if deduped.len() < 14 {
+        problems.push(format!(
+            "series has {} distinct timestamps; at least 14 are needed for a baseline",
+            deduped.len()
+        ));
     }
     if problems.is_empty() {
         Ok(Series {
@@ -248,6 +248,20 @@ mod tests {
         let series = load(&text, "signups").unwrap();
         assert_eq!(series.points.len(), 20);
         assert!(series.points.windows(2).all(|w| w[0].ts < w[1].ts));
+    }
+
+    #[test]
+    fn retries_cannot_fill_a_short_series() {
+        let mut text = csv(13);
+        text.push_str("2026-09-01,100.0\n");
+        assert!(load(&text, "x").is_err());
+    }
+
+    #[test]
+    fn small_but_distinct_values_conflict_at_the_same_timestamp() {
+        let mut text = csv(14);
+        text.push_str("2026-09-15,0\n2026-09-15,0.0000000000001\n");
+        assert!(load(&text, "x").is_err());
     }
 
     #[test]

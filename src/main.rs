@@ -2,6 +2,8 @@ use metricwatch::config::Config;
 use metricwatch::detect::analyze;
 use metricwatch::model::Series;
 use metricwatch::{eval, ingest, report, sample};
+use std::io;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 fn usage() -> String {
@@ -95,6 +97,54 @@ fn main() -> ExitCode {
     ExitCode::from(code as u8)
 }
 
+fn same_file(left: &Path, right: &Path) -> io::Result<bool> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let a = left.metadata()?;
+        let b = right.metadata()?;
+        Ok(a.dev() == b.dev() && a.ino() == b.ino())
+    }
+    #[cfg(not(unix))]
+    {
+        Ok(left.canonicalize()? == right.canonicalize()?)
+    }
+}
+
+// Check every output before truncating even the first report. Existing
+// regular files can be refreshed, but never follow a report symlink.
+fn report_paths(dir: &str, input: &str, config: Option<&str>) -> io::Result<[PathBuf; 3]> {
+    std::fs::create_dir_all(dir)?;
+    let paths = ["report.md", "report.html", "report.json"].map(|name| Path::new(dir).join(name));
+    let mut reserved = vec![Path::new(input)];
+    if let Some(path) = config {
+        reserved.push(Path::new(path));
+    }
+    for path in &paths {
+        match path.symlink_metadata() {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e),
+            Ok(meta) if !meta.is_file() => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("expected a regular report file at {}", path.display()),
+                ));
+            }
+            Ok(_) => {}
+        }
+        for prior in &reserved {
+            if same_file(path, prior)? {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("conflicting input or report path: {}", path.display()),
+                ));
+            }
+        }
+        reserved.push(path);
+    }
+    Ok(paths)
+}
+
 fn run_analyze(args: &[String]) -> i32 {
     let mut file: Option<String> = None;
     let mut config_path: Option<String> = None;
@@ -103,19 +153,17 @@ fn run_analyze(args: &[String]) -> i32 {
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
-            "--config" => {
+            flag @ ("--config" | "--metric" | "--out") => {
                 i += 1;
-                config_path = args.get(i).cloned();
-            }
-            "--metric" => {
-                i += 1;
-                if let Some(m) = args.get(i) {
-                    metric = m.clone();
+                let Some(value) = args.get(i).filter(|s| !s.trim().is_empty() && !s.starts_with("--")) else {
+                    eprintln!("missing value for {flag}");
+                    return 2;
+                };
+                match flag {
+                    "--config" => config_path = Some(value.clone()),
+                    "--metric" => metric = value.clone(),
+                    _ => out_dir = Some(value.clone()),
                 }
-            }
-            "--out" => {
-                i += 1;
-                out_dir = args.get(i).cloned();
             }
             other if !other.starts_with("--") && file.is_none() => {
                 file = Some(other.to_string());
@@ -141,8 +189,8 @@ fn run_analyze(args: &[String]) -> i32 {
             return 2;
         }
     };
-    let cfg = match config_path {
-        Some(path) => match std::fs::read_to_string(&path) {
+    let cfg = match config_path.as_deref() {
+        Some(path) => match std::fs::read_to_string(path) {
             Ok(text) => match Config::from_json(&text) {
                 Ok(cfg) => cfg,
                 Err(refusal) => {
@@ -171,23 +219,26 @@ fn run_analyze(args: &[String]) -> i32 {
             return 2;
         }
     };
-    print!("{}", report::to_markdown(&analysis));
-    if let Some(dir) = out_dir {
-        if let Err(e) = std::fs::create_dir_all(&dir) {
-            eprintln!("cannot create {dir}: {e}");
-            return 2;
-        }
-        for (name, body) in [
-            ("report.md", report::to_markdown(&analysis)),
-            ("report.html", report::to_html(&analysis)),
-            ("report.json", report::to_json(&analysis)),
-        ] {
-            let path = format!("{dir}/{name}");
-            if let Err(e) = std::fs::write(&path, body) {
-                eprintln!("cannot write {path}: {e}");
+    let paths = match out_dir {
+        Some(dir) => match report_paths(&dir, &file, config_path.as_deref()) {
+            Ok(paths) => Some(paths),
+            Err(e) => {
+                eprintln!("cannot use output directory {dir}: {e}");
                 return 2;
             }
-            println!("wrote {path}");
+        },
+        None => None,
+    };
+    let markdown = report::to_markdown(&analysis);
+    print!("{markdown}");
+    if let Some(paths) = paths {
+        let bodies = [markdown, report::to_html(&analysis), report::to_json(&analysis)];
+        for (path, body) in paths.into_iter().zip(bodies) {
+            if let Err(e) = std::fs::write(&path, body) {
+                eprintln!("cannot write {}: {e}", path.display());
+                return 2;
+            }
+            println!("wrote {}", path.display());
         }
     }
     if analysis.incidents.is_empty() {

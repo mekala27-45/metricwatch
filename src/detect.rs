@@ -122,16 +122,14 @@ pub fn analyze(series: &Series, cfg: &Config) -> Result<Analysis, Refusal> {
         let (up, lo) = stats::cusum_step(cusum_up, cusum_lo, z, cfg.cusum_k);
         cusum_up = up;
         cusum_lo = lo;
-        if gated && (cusum_up >= cfg.cusum_h || cusum_lo >= cfg.cusum_h) {
+        // A suppressed move can leave the opposite side over threshold.
+        // Only credit evidence in the direction of this residual.
+        if gated && z > 0.0 && cusum_up >= cfg.cusum_h {
             detectors.push(Detector::Cusum);
-            // Reset the side that fired so one shift pages once per
-            // incident, not once per point while the sum decays.
-            if cusum_up >= cfg.cusum_h {
-                cusum_up = 0.0;
-            }
-            if cusum_lo >= cfg.cusum_h {
-                cusum_lo = 0.0;
-            }
+            cusum_up = 0.0;
+        } else if gated && z < 0.0 && cusum_lo >= cfg.cusum_h {
+            detectors.push(Detector::Cusum);
+            cusum_lo = 0.0;
         }
 
         scored.push(ScoredPoint {
@@ -145,6 +143,14 @@ pub fn analyze(series: &Series, cfg: &Config) -> Result<Analysis, Refusal> {
             seasonal_baseline: seasonal,
             detectors,
         });
+    }
+
+    if scored.is_empty() {
+        return Err(Refusal(vec![format!(
+            "no points scored: {} needs {} prior observations in the same bucket within \
+             baseline_window ({} points). Provide more history or adjust seasonality and window",
+            cfg.seasonality.name(), cfg.min_seasonal, cfg.baseline_window
+        )]));
     }
 
     flag_change_points(series, cfg, &mut scored);
@@ -370,17 +376,18 @@ pub fn infer_interval(series: &Series, cfg: &Config) -> i64 {
     if cfg.expected_interval_seconds > 0 {
         return cfg.expected_interval_seconds;
     }
-    let diffs: Vec<f64> = series
+    let mut diffs: Vec<i128> = series
         .points
         .windows(2)
-        .map(|w| (w[1].ts - w[0].ts) as f64)
-        .filter(|d| *d > 0.0)
+        .map(|w| i128::from(w[1].ts) - i128::from(w[0].ts))
+        .filter(|d| *d > 0)
         .collect();
     if diffs.is_empty() {
-        0
-    } else {
-        stats::median(&diffs) as i64
+        return 0;
     }
+    diffs.sort_unstable();
+    let median = (diffs[(diffs.len() - 1) / 2] + diffs[diffs.len() / 2]) / 2;
+    i64::try_from(median).unwrap_or(i64::MAX)
 }
 
 pub fn find_gaps(series: &Series, interval: i64) -> Vec<Gap> {
@@ -388,18 +395,21 @@ pub fn find_gaps(series: &Series, interval: i64) -> Vec<Gap> {
         return Vec::new();
     }
     let mut gaps = Vec::new();
+    let step = i128::from(interval);
     for w in series.points.windows(2) {
-        let diff = w[1].ts - w[0].ts;
-        if diff as f64 > interval as f64 * 1.5 {
-            let missing = ((diff as f64 / interval as f64).round() as usize).saturating_sub(1);
-            if missing >= 1 {
-                gaps.push(Gap {
-                    start_ts: w[0].ts + interval,
-                    end_ts: w[1].ts - interval,
-                    missing,
-                });
-            }
+        let prev = i128::from(w[0].ts);
+        let diff = i128::from(w[1].ts) - prev;
+        if 2 * diff <= 3 * step {
+            continue;
         }
+        // Round to the nearest cadence. Anchor both ends to the same
+        // observation so jitter cannot invert a single missing slot.
+        let missing = (diff + step / 2) / step - 1;
+        gaps.push(Gap {
+            start_ts: w[0].ts + interval,
+            end_ts: (prev + missing * step) as i64,
+            missing: usize::try_from(missing).unwrap_or(usize::MAX),
+        });
     }
     gaps
 }

@@ -155,14 +155,17 @@ fn run_analyze(args: &[String]) -> i32 {
         match args[i].as_str() {
             flag @ ("--config" | "--metric" | "--out") => {
                 i += 1;
-                let Some(value) = args.get(i).filter(|s| !s.trim().is_empty() && !s.starts_with("--")) else {
-                    eprintln!("missing value for {flag}");
+                let Some(value) = args.get(i).filter(|s| {
+                    !s.trim().is_empty() && !s.starts_with("--")
+                }) else {
+                    eprintln!("{flag} requires a value");
                     return 2;
                 };
                 match flag {
                     "--config" => config_path = Some(value.clone()),
                     "--metric" => metric = value.clone(),
-                    _ => out_dir = Some(value.clone()),
+                    "--out" => out_dir = Some(value.clone()),
+                    _ => unreachable!(),
                 }
             }
             other if !other.starts_with("--") && file.is_none() => {

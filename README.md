@@ -72,7 +72,9 @@ seasonal buckets never depend on the export timezone. Rows may arrive
 out of order. A repeated timestamp counts once when its parsed numeric
 values are equal. Any difference rejects the batch, even for measurements
 smaller than 1e-12. The baseline needs at least 14 distinct timestamps.
-Omit a missing observation so the gap stays visible.
+Omit a missing observation so the gap stays visible. Clock fields must use
+digits, seconds run from 00 to 59, and UTC offsets can be at most
+14 hours in either direction.
 
 Reports export to Markdown, HTML with escaped values and no scripts,
 and JSON. Exit codes: 0 no incidents, 1 incidents found or evaluation
@@ -85,6 +87,13 @@ or another report. Report destinations must be regular files when they
 exist. Symbolic links are refused. On Unix the check also detects hard
 links. A missing value after `--config`, `--metric` or `--out` exits
 with code 2.
+
+A run with no scored observations exits with code 2. For example, the
+default weekly baseline needs four earlier observations on the same
+weekday. With one sample every day, the first score is on day 29.
+For hourly data with `hour_of_week` and four prior weeks, use a
+`baseline_window` of at least 672 points and supply at least 673
+consecutive hours.
 
 ## Configuration
 

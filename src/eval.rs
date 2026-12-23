@@ -28,8 +28,12 @@ pub fn run_eval() -> EvalReport {
     let clean = analyze(&sample::clean_series(), &cfg).expect("clean analyzes");
     check(
         "clean_seasonal_silent",
-        clean.incidents.is_empty(),
-        format!("{} incidents on clean weekly seasonal series", clean.incidents.len()),
+        clean.scored.len() == sample::SAMPLE_DAYS - 7 * cfg.min_seasonal && clean.incidents.is_empty(),
+        format!(
+            "{} incidents on {} scored points in clean weekly seasonal series",
+            clean.incidents.len(),
+            clean.scored.len()
+        ),
         &mut lines,
     );
 
@@ -157,8 +161,12 @@ pub fn run_eval() -> EvalReport {
     let hourly = analyze(&sample::hourly_clean_series(), &hourly_cfg).expect("hourly analyzes");
     check(
         "hourly_seasonal_silent",
-        hourly.incidents.is_empty(),
-        format!("{} incidents on clean hourly series", hourly.incidents.len()),
+        hourly.scored.len() == 24 * 7 * 2 && hourly.incidents.is_empty(),
+        format!(
+            "{} incidents on {} scored points in clean hourly series",
+            hourly.incidents.len(),
+            hourly.scored.len()
+        ),
         &mut lines,
     );
 

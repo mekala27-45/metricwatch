@@ -45,9 +45,19 @@ fn days_in_month(y: i64, m: u32) -> u32 {
     }
 }
 
+// Parsing directly as an integer would allow signs inside a date or clock field.
+fn digits_at(s: &str, start: usize, len: usize) -> Option<i64> {
+    let part = s.get(start..start + len)?;
+    if !part.bytes().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    part.parse().ok()
+}
+
 /// Parse `YYYY-MM-DD`, `YYYY-MM-DDTHH:MM[:SS]`, with optional `Z` or
 /// `+HH:MM` / `-HH:MM` offset, or a bare epoch second count. A space
-/// may replace the `T`. Returns epoch seconds UTC.
+/// may replace the `T`. Offsets are limited to 14 hours in either
+/// direction. Leap seconds cannot be represented. Returns epoch seconds UTC.
 pub fn parse_timestamp(raw: &str) -> Option<i64> {
     let s = raw.trim();
     if s.is_empty() {
@@ -62,17 +72,9 @@ pub fn parse_timestamp(raw: &str) -> Option<i64> {
     if b.len() < 10 || b[4] != b'-' || b[7] != b'-' {
         return None;
     }
-    let num = |a: usize, n: usize| -> Option<i64> {
-        let part = s.get(a..a + n)?;
-        if part.bytes().all(|c| c.is_ascii_digit()) {
-            part.parse().ok()
-        } else {
-            None
-        }
-    };
-    let year = num(0, 4)?;
-    let month = num(5, 2)? as u32;
-    let day = num(8, 2)? as u32;
+    let year = digits_at(s, 0, 4)?;
+    let month = digits_at(s, 5, 2)? as u32;
+    let day = digits_at(s, 8, 2)? as u32;
     if !(1..=12).contains(&month) || day == 0 || day > days_in_month(year, month) {
         return None;
     }
@@ -85,8 +87,8 @@ pub fn parse_timestamp(raw: &str) -> Option<i64> {
     if rest.len() < 5 || rest.as_bytes()[2] != b':' {
         return None;
     }
-    let hour: i64 = rest.get(0..2)?.parse().ok()?;
-    let minute: i64 = rest.get(3..5)?.parse().ok()?;
+    let hour = digits_at(rest, 0, 2)?;
+    let minute = digits_at(rest, 3, 2)?;
     if hour > 23 || minute > 59 {
         return None;
     }
@@ -96,12 +98,11 @@ pub fn parse_timestamp(raw: &str) -> Option<i64> {
         // Seconds, with optional fractional part that is truncated:
         // dashboard buckets are minute grain or coarser in practice,
         // and truncation keeps ordering stable.
-        let sec_str = t.get(0..2)?;
-        let second: i64 = sec_str.parse().ok()?;
-        if second > 60 {
+        let second = digits_at(t, 0, 2)?;
+        if second > 59 {
             return None;
         }
-        secs += second.min(59);
+        secs += second;
         tail = &t[2..];
         if let Some(t2) = tail.strip_prefix('.') {
             let frac_len = t2.bytes().take_while(|c| c.is_ascii_digit()).count();
@@ -122,15 +123,15 @@ pub fn parse_timestamp(raw: &str) -> Option<i64> {
     };
     let body = &tail[1..];
     let (oh, om) = if body.len() == 5 && body.as_bytes()[2] == b':' {
-        (body.get(0..2)?.parse::<i64>().ok()?, body.get(3..5)?.parse::<i64>().ok()?)
+        (digits_at(body, 0, 2)?, digits_at(body, 3, 2)?)
     } else if body.len() == 4 {
-        (body.get(0..2)?.parse::<i64>().ok()?, body.get(2..4)?.parse::<i64>().ok()?)
+        (digits_at(body, 0, 2)?, digits_at(body, 2, 2)?)
     } else if body.len() == 2 {
-        (body.parse::<i64>().ok()?, 0)
+        (digits_at(body, 0, 2)?, 0)
     } else {
         return None;
     };
-    if oh > 14 || om > 59 {
+    if oh > 14 || om > 59 || (oh == 14 && om != 0) {
         return None;
     }
     Some(secs - sign * (oh * 3_600 + om * 60))

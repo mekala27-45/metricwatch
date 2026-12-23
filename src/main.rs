@@ -103,19 +103,20 @@ fn run_analyze(args: &[String]) -> i32 {
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
-            "--config" => {
+            flag @ ("--config" | "--metric" | "--out") => {
                 i += 1;
-                config_path = args.get(i).cloned();
-            }
-            "--metric" => {
-                i += 1;
-                if let Some(m) = args.get(i) {
-                    metric = m.clone();
+                let Some(value) = args.get(i).filter(|s| {
+                    !s.trim().is_empty() && !s.starts_with("--")
+                }) else {
+                    eprintln!("{flag} requires a value");
+                    return 2;
+                };
+                match flag {
+                    "--config" => config_path = Some(value.clone()),
+                    "--metric" => metric = value.clone(),
+                    "--out" => out_dir = Some(value.clone()),
+                    _ => unreachable!(),
                 }
-            }
-            "--out" => {
-                i += 1;
-                out_dir = args.get(i).cloned();
             }
             other if !other.starts_with("--") && file.is_none() => {
                 file = Some(other.to_string());

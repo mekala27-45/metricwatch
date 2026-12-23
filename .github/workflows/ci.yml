@@ -17,3 +17,5 @@ jobs:
         run: cargo run -- eval
       - name: Demo smoke test
         run: cargo run -- demo
+      - name: Test interactive demo controls
+        run: node --test tests/demo.test.mjs

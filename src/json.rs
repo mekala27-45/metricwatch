@@ -189,15 +189,15 @@ fn parse_string(b: &[u8], pos: &mut usize) -> Result<String, String> {
                     _ => return Err(format!("bad escape at byte {}", *pos - 1)),
                 }
             }
+            0..=0x1f => return Err("control character in string".to_string()),
             _ => {
-                // Copy one UTF-8 scalar.
-                let rest = std::str::from_utf8(&b[*pos..]).map_err(|_| "invalid utf-8".to_string())?;
-                let ch = rest.chars().next().ok_or("unterminated string")?;
-                if (ch as u32) < 0x20 {
-                    return Err("control character in string".to_string());
+                // Validate each plain span once, without rescanning the rest of the document.
+                let start = *pos;
+                while *pos < b.len() && !matches!(b[*pos], b'"' | b'\\' | 0..=0x1f) {
+                    *pos += 1;
                 }
-                out.push(ch);
-                *pos += ch.len_utf8();
+                let span = std::str::from_utf8(&b[start..*pos]).map_err(|_| "invalid utf-8")?;
+                out.push_str(span);
             }
         }
     }

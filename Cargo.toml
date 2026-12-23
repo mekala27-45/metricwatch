@@ -1,0 +1,14 @@
+[package]
+name = "metricwatch"
+version = "0.1.0"
+edition = "2021"
+description = "Dashboard anomaly detector in Rust with robust seasonal baselines, EWMA and CUSUM detectors, change point flags, alert ranking, and false alarm control."
+license = "MIT"
+readme = "README.md"
+
+# No external crates on purpose: the JSON parser, delimited text reader,
+# civil date conversion, and statistics are built on the standard library
+# so builds stay reproducible offline.
+
+[profile.release]
+opt-level = 3
